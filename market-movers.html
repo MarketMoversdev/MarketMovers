@@ -1,0 +1,878 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Market Movers — Real-time crypto intelligence</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+<script src="https://cdn.tailwindcss.com"></script>
+<style>
+  :root{
+    --void:#08080c;
+    --surface:#0e0e15;
+    --surface-2:#131320;
+    --glass:rgba(255,255,255,0.045);
+    --glass-border:rgba(255,255,255,0.09);
+    --glass-border-hi:rgba(255,255,255,0.16);
+    --purple:#7c5cfc;
+    --purple-hi:#a78bfa;
+    --purple-dim:#4c3a9e;
+    --cyan:#2dd4e8;
+    --text:#edEDf2;
+    --text-dim:#9494a6;
+    --text-faint:#5c5c6e;
+    --green:#3ddc97;
+    --red:#ff6b6b;
+    --gold:#f2b84b;
+  }
+  *{box-sizing:border-box;}
+  html,body{margin:0;padding:0;background:var(--void);color:var(--text);font-family:'Inter',sans-serif;-webkit-font-smoothing:antialiased;overflow-x:hidden;}
+  h1,h2,h3,.display{font-family:'Space Grotesk',sans-serif;}
+  .mono{font-family:'JetBrains Mono',monospace;}
+  ::selection{background:var(--purple);color:#fff;}
+  a{color:inherit;text-decoration:none;}
+  ::-webkit-scrollbar{width:8px;height:8px;}
+  ::-webkit-scrollbar-track{background:transparent;}
+  ::-webkit-scrollbar-thumb{background:#232333;border-radius:8px;}
+  ::-webkit-scrollbar-thumb:hover{background:#2f2f45;}
+
+  .bg-noise{
+    position:fixed;inset:0;pointer-events:none;z-index:0;opacity:.35;
+    background-image:radial-gradient(circle at 15% 8%, rgba(124,92,252,0.16), transparent 40%),
+                      radial-gradient(circle at 85% 15%, rgba(45,212,232,0.10), transparent 38%),
+                      radial-gradient(circle at 50% 100%, rgba(124,92,252,0.08), transparent 45%);
+  }
+  .grid-lines{
+    position:fixed;inset:0;pointer-events:none;z-index:0;
+    background-image:linear-gradient(rgba(255,255,255,0.025) 1px, transparent 1px),
+                      linear-gradient(90deg, rgba(255,255,255,0.025) 1px, transparent 1px);
+    background-size:64px 64px;
+    mask-image:radial-gradient(ellipse 80% 60% at 50% 0%, black 10%, transparent 70%);
+  }
+
+  .glass{
+    background:var(--glass);
+    border:1px solid var(--glass-border);
+    backdrop-filter:blur(20px);
+    -webkit-backdrop-filter:blur(20px);
+  }
+  .glass-hi:hover{border-color:var(--glass-border-hi);}
+
+  .btn-primary{
+    background:linear-gradient(135deg,var(--purple),#6644e0);
+    border:1px solid rgba(255,255,255,0.12);
+    box-shadow:0 0 0 0 rgba(124,92,252,0.5), 0 8px 24px -8px rgba(124,92,252,0.55);
+    transition:all .25s ease;
+  }
+  .btn-primary:hover{
+    box-shadow:0 0 0 4px rgba(124,92,252,0.14), 0 10px 30px -6px rgba(124,92,252,0.7);
+    transform:translateY(-1px);
+  }
+  .btn-primary:active{transform:translateY(0px) scale(.98);}
+
+  .btn-ghost{
+    background:rgba(255,255,255,0.02);
+    border:1px solid var(--glass-border);
+    transition:all .2s ease;
+  }
+  .btn-ghost:hover{background:rgba(255,255,255,0.05);border-color:var(--glass-border-hi);}
+
+  /* pulse dot */
+  .pulse-dot{position:relative;width:7px;height:7px;border-radius:50%;background:var(--green);flex:none;}
+  .pulse-dot::after{
+    content:'';position:absolute;inset:-5px;border-radius:50%;
+    border:1.5px solid var(--green);
+    animation:pulse-ring 1.8s cubic-bezier(.3,.6,.5,1) infinite;
+  }
+  @keyframes pulse-ring{0%{transform:scale(.5);opacity:.9;}100%{transform:scale(2.1);opacity:0;}}
+
+  /* ticker */
+  .ticker-track{display:flex;gap:0;width:max-content;animation:ticker-scroll 42s linear infinite;}
+  .ticker-track:hover{animation-play-state:paused;}
+  @keyframes ticker-scroll{from{transform:translateX(0);}to{transform:translateX(-50%);}}
+  .ticker-item{display:flex;align-items:center;gap:10px;padding:10px 26px;border-right:1px solid var(--glass-border);white-space:nowrap;font-size:12.5px;}
+
+  /* fade in */
+  .fade-up{animation:fadeUp .6s cubic-bezier(.2,.7,.2,1) both;}
+  @keyframes fadeUp{from{opacity:0;transform:translateY(14px);}to{opacity:1;transform:translateY(0);}}
+
+  .view{display:none;}
+  .view.active{display:block;}
+
+  .sidebar-link{
+    display:flex;align-items:center;gap:12px;padding:10px 14px;border-radius:10px;
+    color:var(--text-dim);font-size:14px;font-weight:500;cursor:pointer;
+    border:1px solid transparent;transition:all .15s ease;
+  }
+  .sidebar-link:hover{color:var(--text);background:rgba(255,255,255,0.03);}
+  .sidebar-link.active{color:#fff;background:rgba(124,92,252,0.12);border-color:rgba(124,92,252,0.28);}
+  .sidebar-link.active svg{color:var(--purple-hi);}
+
+  .post-card{
+    transition:border-color .2s ease, transform .2s ease;
+  }
+  .post-card:hover{border-color:var(--glass-border-hi);transform:translateY(-2px);}
+
+  .coin-badge{
+    font-family:'JetBrains Mono',monospace;font-size:11px;font-weight:600;
+    padding:3px 9px;border-radius:999px;letter-spacing:.02em;
+  }
+  .sentiment-bull{color:var(--green);}
+  .sentiment-bear{color:var(--red);}
+  .sentiment-neutral{color:var(--text-dim);}
+
+  .avatar{
+    width:42px;height:42px;border-radius:12px;display:flex;align-items:center;justify-content:center;
+    font-family:'Space Grotesk',sans-serif;font-weight:600;font-size:15px;color:#fff;flex:none;
+    background:linear-gradient(135deg, var(--seed1,#7c5cfc), var(--seed2,#2dd4e8));
+  }
+
+  .stat-num{font-family:'Space Grotesk',sans-serif;font-weight:700;font-size:44px;letter-spacing:-.02em;
+    background:linear-gradient(180deg,#fff,#b7b3d9);-webkit-background-clip:text;background-clip:text;color:transparent;}
+
+  .tag-pill{
+    font-size:11.5px;font-weight:500;padding:5px 11px;border-radius:999px;border:1px solid var(--glass-border);
+    color:var(--text-dim);cursor:pointer;transition:all .15s ease;white-space:nowrap;
+  }
+  .tag-pill:hover{color:var(--text);border-color:var(--glass-border-hi);}
+  .tag-pill.active{background:rgba(124,92,252,0.16);border-color:rgba(124,92,252,0.4);color:#d9d2ff;}
+
+  input[type=text]{outline:none;}
+  input[type=text]::placeholder{color:var(--text-faint);}
+
+  .toggle{width:38px;height:22px;border-radius:999px;background:#232333;position:relative;cursor:pointer;transition:background .2s;flex:none;}
+  .toggle.on{background:var(--purple);}
+  .toggle .knob{position:absolute;top:2px;left:2px;width:18px;height:18px;border-radius:50%;background:#fff;transition:transform .2s;}
+  .toggle.on .knob{transform:translateX(16px);}
+
+  .modal-backdrop{position:fixed;inset:0;background:rgba(4,4,8,0.7);backdrop-filter:blur(6px);z-index:60;display:flex;align-items:center;justify-content:center;}
+
+  .scanline-btn{position:relative;overflow:hidden;}
+
+  .float-slow{animation:floatY 7s ease-in-out infinite;}
+  .float-slow2{animation:floatY 8.5s ease-in-out infinite; animation-delay:-3s;}
+  @keyframes floatY{0%,100%{transform:translateY(0);}50%{transform:translateY(-14px);}}
+
+  @media (prefers-reduced-motion: reduce){
+    .ticker-track, .pulse-dot::after, .float-slow, .float-slow2{animation:none !important;}
+  }
+
+  .skeleton-bar::before{
+    content:'';display:block;height:100%;width:60%;
+    background:linear-gradient(90deg,transparent, rgba(124,92,252,0.5), transparent);
+    animation:sweep 2.4s ease-in-out infinite;
+  }
+  @keyframes sweep{0%{transform:translateX(-100%);}100%{transform:translateX(260%);}}
+</style>
+</head>
+<body>
+<div class="bg-noise"></div>
+<div class="grid-lines"></div>
+
+<!-- ============ NAVBAR (marketing) ============ -->
+<nav id="marketing-nav" class="fixed top-0 left-0 right-0 z-40 border-b border-white/5" style="backdrop-filter:blur(16px);background:rgba(8,8,12,0.55);">
+  <div class="max-w-7xl mx-auto px-6 py-4 flex items-center justify-between">
+    <div class="flex items-center gap-2.5 cursor-pointer" onclick="goHome()">
+      <div class="w-8 h-8 rounded-lg flex items-center justify-center" style="background:linear-gradient(135deg,var(--purple),var(--cyan));">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none"><path d="M3 17L9 11L13 15L21 5" stroke="white" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/><path d="M15 5H21V11" stroke="white" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      </div>
+      <span class="display font-semibold text-[15px] tracking-tight">Market Movers</span>
+    </div>
+    <div class="hidden md:flex items-center gap-8 text-[13.5px] text-[var(--text-dim)]">
+      <a href="#" class="hover:text-white transition">Movers</a>
+      <a href="#" class="hover:text-white transition">Narratives</a>
+      <a href="#" class="hover:text-white transition">Pricing</a>
+      <a href="#" class="hover:text-white transition">Docs</a>
+    </div>
+    <button onclick="openWalletModal()" class="btn-primary text-[13.5px] font-medium px-4 py-2 rounded-lg text-white flex items-center gap-2">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none"><rect x="2" y="6" width="20" height="13" rx="2.5" stroke="white" stroke-width="1.8"/><path d="M2 10H22" stroke="white" stroke-width="1.8"/><circle cx="17" cy="14.5" r="1.3" fill="white"/></svg>
+      Connect Wallet
+    </button>
+  </div>
+</nav>
+
+<!-- ============ HOME VIEW ============ -->
+<div id="view-home" class="view active">
+  <section class="relative pt-40 pb-24 px-6">
+    <div class="max-w-5xl mx-auto text-center relative z-10">
+      <div class="inline-flex items-center gap-2 glass rounded-full px-4 py-1.5 mb-8 fade-up">
+        <span class="pulse-dot"></span>
+        <span class="mono text-[11.5px] text-[var(--text-dim)] tracking-wide">LIVE — 12 posts analyzed in the last hour</span>
+      </div>
+      <h1 class="display text-[44px] sm:text-[64px] leading-[1.04] font-semibold tracking-tight fade-up" style="animation-delay:.05s">
+        Never miss the posts<br/>
+        <span style="background:linear-gradient(135deg,#fff 20%,var(--purple-hi) 60%,var(--cyan) 100%);-webkit-background-clip:text;background-clip:text;color:transparent;">that move crypto.</span>
+      </h1>
+      <p class="text-[var(--text-dim)] text-[17px] mt-6 max-w-xl mx-auto leading-relaxed fade-up" style="animation-delay:.1s">
+        Market Movers watches the ~40 people who actually move this market — and turns every post into a signal you can act on. No noise. No spam. No recycled news.
+      </p>
+      <div class="flex items-center justify-center gap-3 mt-10 fade-up" style="animation-delay:.15s">
+        <button onclick="openWalletModal()" class="btn-primary text-[14.5px] font-medium px-6 py-3 rounded-xl text-white">Connect Wallet</button>
+        <button onclick="enterDashboard()" class="btn-ghost text-[14.5px] font-medium px-6 py-3 rounded-xl">Explore the feed →</button>
+      </div>
+    </div>
+
+    <!-- floating avatars decoration -->
+    <div class="hidden lg:block absolute left-[6%] top-[210px] float-slow">
+      <div class="glass rounded-2xl p-3 flex items-center gap-2.5 w-[210px]" style="box-shadow:0 20px 40px -20px rgba(0,0,0,0.6);">
+        <div class="avatar" style="--seed1:#f2b84b;--seed2:#7c5cfc;">DT</div>
+        <div>
+          <div class="text-[12.5px] font-medium">Donald Trump</div>
+          <div class="text-[10.5px] text-[var(--text-faint)] mono">2m ago · X</div>
+        </div>
+      </div>
+    </div>
+    <div class="hidden lg:block absolute right-[6%] top-[160px] float-slow2">
+      <div class="glass rounded-2xl p-3 flex items-center gap-2.5 w-[210px]" style="box-shadow:0 20px 40px -20px rgba(0,0,0,0.6);">
+        <div class="avatar" style="--seed1:#2dd4e8;--seed2:#7c5cfc;">VB</div>
+        <div>
+          <div class="text-[12.5px] font-medium">Vitalik Buterin</div>
+          <div class="text-[10.5px] text-[var(--text-faint)] mono">9m ago · X</div>
+        </div>
+      </div>
+    </div>
+    <div class="hidden lg:block absolute right-[13%] top-[420px] float-slow">
+      <div class="glass rounded-2xl p-3 flex items-center gap-2.5 w-[190px]" style="box-shadow:0 20px 40px -20px rgba(0,0,0,0.6);">
+        <div class="avatar" style="--seed1:#3ddc97;--seed2:#2dd4e8;">EM</div>
+        <div>
+          <div class="text-[12.5px] font-medium">Elon Musk</div>
+          <div class="text-[10.5px] text-[var(--text-faint)] mono">14m ago · X</div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- live ticker -->
+  <div class="glass border-y border-white/5" style="border-left:none;border-right:none;">
+    <div class="overflow-hidden">
+      <div class="ticker-track" id="home-ticker"></div>
+    </div>
+  </div>
+
+  <!-- stats -->
+  <section class="max-w-5xl mx-auto px-6 py-20 grid grid-cols-1 sm:grid-cols-3 gap-6">
+    <div class="glass rounded-2xl p-8 text-center fade-up">
+      <div class="stat-num">42</div>
+      <div class="text-[13px] text-[var(--text-dim)] mt-2 tracking-wide">Market Movers Tracked</div>
+    </div>
+    <div class="glass rounded-2xl p-8 text-center fade-up" style="animation-delay:.05s">
+      <div class="stat-num">12</div>
+      <div class="text-[13px] text-[var(--text-dim)] mt-2 tracking-wide">Posts Today</div>
+    </div>
+    <div class="glass rounded-2xl p-8 text-center fade-up" style="animation-delay:.1s">
+      <div class="stat-num">6</div>
+      <div class="text-[13px] text-[var(--text-dim)] mt-2 tracking-wide">Emerging Narratives</div>
+    </div>
+  </section>
+
+  <!-- how it works -->
+  <section class="max-w-6xl mx-auto px-6 py-10 pb-28">
+    <div class="text-center mb-14">
+      <h2 class="display text-[30px] font-semibold tracking-tight">One question, answered continuously</h2>
+      <p class="text-[var(--text-dim)] text-[15px] mt-3">"Does this information matter?" — everything below exists to answer it.</p>
+    </div>
+    <div class="grid md:grid-cols-3 gap-5">
+      <div class="glass glass-hi rounded-2xl p-6 fade-up">
+        <div class="w-9 h-9 rounded-lg flex items-center justify-center mb-4" style="background:rgba(124,92,252,0.15);">
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="var(--purple-hi)" stroke-width="2"><path d="M4 4l16 16M4 20L20 4"/></svg>
+        </div>
+        <h3 class="font-semibold text-[15px] mb-2">Only the people who matter</h3>
+        <p class="text-[13.5px] text-[var(--text-dim)] leading-relaxed">40 hand-picked founders, leaders, and heads of state. No small accounts, no bots, no engagement farms.</p>
+      </div>
+      <div class="glass glass-hi rounded-2xl p-6 fade-up" style="animation-delay:.05s">
+        <div class="w-9 h-9 rounded-lg flex items-center justify-center mb-4" style="background:rgba(45,212,232,0.15);">
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="var(--cyan)" stroke-width="2"><path d="M12 2v4M12 18v4M4.9 4.9l2.8 2.8M16.3 16.3l2.8 2.8M2 12h4M18 12h4M4.9 19.1l2.8-2.8M16.3 7.7l2.8-2.8"/></svg>
+        </div>
+        <h3 class="font-semibold text-[15px] mb-2">Summarized, never invented</h3>
+        <p class="text-[13.5px] text-[var(--text-dim)] leading-relaxed">Every post gets a 2–3 sentence AI summary, tagged coins, and sentiment. Grounded only in what was actually said.</p>
+      </div>
+      <div class="glass glass-hi rounded-2xl p-6 fade-up" style="animation-delay:.1s">
+        <div class="w-9 h-9 rounded-lg flex items-center justify-center mb-4" style="background:rgba(61,220,151,0.15);">
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="var(--green)" stroke-width="2"><path d="M3 12h18M3 6h18M3 18h18"/></svg>
+        </div>
+        <h3 class="font-semibold text-[15px] mb-2">Narratives, not noise</h3>
+        <p class="text-[13.5px] text-[var(--text-dim)] leading-relaxed">100 scattered posts become 6 clear storylines — who's saying what, and where the conversation is heading.</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- support the build -->
+  <section class="max-w-3xl mx-auto px-6 pb-20">
+    <div class="glass rounded-2xl p-7 sm:p-8 text-center relative overflow-hidden">
+      <div class="absolute inset-0 pointer-events-none" style="background:radial-gradient(circle at 50% 0%, rgba(124,92,252,0.14), transparent 60%);"></div>
+      <div class="relative z-10">
+        <div class="inline-flex items-center gap-2 mb-4">
+          <span class="pulse-dot" style="background:var(--purple-hi);"></span>
+          <span class="mono text-[11px] tracking-wide text-[var(--text-faint)] uppercase">Building in public</span>
+        </div>
+        <h3 class="display text-[22px] font-semibold tracking-tight mb-2">Help me build it</h3>
+        <p class="text-[13.5px] text-[var(--text-dim)] max-w-md mx-auto leading-relaxed mb-6">
+          Market Movers is being built in the open. If it's useful to you, a small contribution helps fund the data feeds and AI summaries that keep it running.
+        </p>
+        <div class="glass rounded-xl px-4 py-3 flex items-center gap-3 max-w-md mx-auto">
+          <span class="text-[11px] tracking-wide text-[var(--text-faint)] uppercase flex-none">SOL</span>
+          <span id="support-address" class="mono text-[12.5px] text-[var(--text-dim)] truncate flex-1 text-left">FvDGKoan8K2RBpTiSUAiFp1AxEVrJ2tGPv6RfxQLfNtG</span>
+          <button onclick="copySupportAddress()" class="btn-ghost flex-none w-7 h-7 rounded-md flex items-center justify-center" title="Copy wallet address">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15V5a2 2 0 012-2h10"/></svg>
+          </button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- footer / CA -->
+  <footer class="border-t border-white/5 px-6 py-8">
+    <div class="max-w-6xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-4">
+      <div class="flex items-center gap-2.5">
+        <div class="w-6 h-6 rounded-md flex items-center justify-center" style="background:linear-gradient(135deg,var(--purple),var(--cyan));">
+          <svg width="12" height="12" viewBox="0 0 24 24" fill="none"><path d="M3 17L9 11L13 15L21 5" stroke="white" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/><path d="M15 5H21V11" stroke="white" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        </div>
+        <span class="text-[12.5px] text-[var(--text-faint)]">© 2026 Market Movers</span>
+      </div>
+      <div class="glass rounded-lg px-4 py-2.5 flex items-center gap-3">
+        <span class="text-[11px] tracking-wide text-[var(--text-faint)] uppercase flex-none">$MM CA</span>
+        <span id="ca-address" class="mono text-[12.5px] text-[var(--text-dim)] truncate max-w-[220px] sm:max-w-none">Coming soon</span>
+        <button onclick="copyCA()" class="btn-ghost flex-none w-7 h-7 rounded-md flex items-center justify-center" title="Copy contract address">
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15V5a2 2 0 012-2h10"/></svg>
+        </button>
+      </div>
+    </div>
+  </footer>
+</div>
+
+<!-- ============ WALLET MODAL ============ -->
+<div id="wallet-modal" class="modal-backdrop" style="display:none;" onclick="if(event.target===this) closeWalletModal()">
+  <div class="glass rounded-2xl p-6 w-[380px]" style="background:#0e0e17;">
+    <div class="flex items-center justify-between mb-5">
+      <h3 class="display font-semibold text-[16px]">Connect a wallet</h3>
+      <button onclick="closeWalletModal()" class="text-[var(--text-faint)] hover:text-white text-lg">✕</button>
+    </div>
+    <p class="text-[12.5px] text-[var(--text-dim)] mb-5 leading-relaxed">Sign a message to verify ownership. Market Movers never asks for your private key or seed phrase.</p>
+    <div class="flex flex-col gap-2.5">
+      <button onclick="connectWallet('MetaMask')" class="btn-ghost rounded-xl px-4 py-3 flex items-center gap-3 text-[13.5px] font-medium">
+        <span class="w-7 h-7 rounded-lg flex items-center justify-center" style="background:linear-gradient(135deg,#f2b84b,#e2761b);">🦊</span> MetaMask
+      </button>
+      <button onclick="connectWallet('Phantom')" class="btn-ghost rounded-xl px-4 py-3 flex items-center gap-3 text-[13.5px] font-medium">
+        <span class="w-7 h-7 rounded-lg flex items-center justify-center" style="background:linear-gradient(135deg,#7c5cfc,#ab9ff2);">👻</span> Phantom
+      </button>
+      <button onclick="connectWallet('WalletConnect')" class="btn-ghost rounded-xl px-4 py-3 flex items-center gap-3 text-[13.5px] font-medium">
+        <span class="w-7 h-7 rounded-lg flex items-center justify-center" style="background:linear-gradient(135deg,#2dd4e8,#3d7fdc);">🔗</span> WalletConnect
+      </button>
+    </div>
+    <div id="wallet-connecting" style="display:none;" class="mt-5 text-center">
+      <div class="h-1 rounded-full overflow-hidden bg-white/5 mb-3"><div class="skeleton-bar h-full"></div></div>
+      <div class="text-[12px] text-[var(--text-dim)] mono">Waiting for signature…</div>
+    </div>
+  </div>
+</div>
+
+<!-- ============ APP SHELL (dashboard) ============ -->
+<div id="app-shell" style="display:none;">
+  <div class="flex min-h-screen">
+    <!-- sidebar -->
+    <aside class="w-[240px] flex-none border-r border-white/5 p-4 flex flex-col justify-between fixed h-screen">
+      <div>
+        <div class="flex items-center gap-2.5 px-2 mb-8 cursor-pointer" onclick="goHome()">
+          <div class="w-8 h-8 rounded-lg flex items-center justify-center" style="background:linear-gradient(135deg,var(--purple),var(--cyan));">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none"><path d="M3 17L9 11L13 15L21 5" stroke="white" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/><path d="M15 5H21V11" stroke="white" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          </div>
+          <span class="display font-semibold text-[14.5px] tracking-tight">Market Movers</span>
+        </div>
+        <nav class="flex flex-col gap-1">
+          <div class="sidebar-link active" data-tab="feed" onclick="switchTab('feed')">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 6h16M4 12h16M4 18h10"/></svg>
+            Live Feed
+          </div>
+          <div class="sidebar-link" data-tab="narratives" onclick="switchTab('narratives')">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="6" cy="6" r="2.5"/><circle cx="18" cy="6" r="2.5"/><circle cx="12" cy="18" r="2.5"/><path d="M8 7.5L11 16M16 7.5L13 16M8.5 6H15.5"/></svg>
+            Narratives
+          </div>
+          <div class="sidebar-link" data-tab="search" onclick="switchTab('search')">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></svg>
+            Search
+          </div>
+          <div class="sidebar-link" data-tab="history" onclick="switchTab('history')">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></svg>
+            History
+          </div>
+          <div class="sidebar-link" data-tab="alerts" onclick="switchTab('alerts')">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 18a3 3 0 006 0M5 9a7 7 0 0114 0c0 5 1.5 6 1.5 6h-17S5 14 5 9z"/></svg>
+            Alerts
+          </div>
+          <div class="sidebar-link" data-tab="settings" onclick="switchTab('settings')">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 13.5a1.7 1.7 0 000-3l1-1.7-2-2-1.7 1a1.7 1.7 0 00-3 0l-1.7-1-2 2 1 1.7a1.7 1.7 0 000 3l-1 1.7 2 2 1.7-1a1.7 1.7 0 003 0l1.7 1 2-2z"/></svg>
+            Settings
+          </div>
+        </nav>
+      </div>
+      <div id="sidebar-plan" class="glass rounded-xl p-3.5">
+        <div class="flex items-center justify-between mb-1.5">
+          <span class="text-[11px] tracking-wide text-[var(--text-faint)] uppercase">Plan</span>
+          <span id="plan-badge" class="text-[10.5px] font-semibold px-2 py-0.5 rounded-full" style="background:rgba(255,255,255,0.06);color:var(--text-dim);">Free</span>
+        </div>
+        <div class="text-[11.5px] text-[var(--text-dim)] mb-2.5">Hold 10,000 MM to unlock alerts &amp; premium narratives.</div>
+        <button onclick="switchTab('settings')" class="btn-primary text-[12px] font-medium w-full py-2 rounded-lg text-white">Unlock Premium</button>
+      </div>
+    </aside>
+
+    <!-- main -->
+    <div class="flex-1 ml-[240px]">
+      <!-- topbar -->
+      <div class="sticky top-0 z-30 border-b border-white/5 px-6 py-3.5 flex items-center gap-4" style="backdrop-filter:blur(16px);background:rgba(8,8,12,0.7);">
+        <div class="flex-1 max-w-md relative">
+          <svg class="absolute left-3.5 top-1/2 -translate-y-1/2" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="var(--text-faint)" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></svg>
+          <input id="global-search" type="text" placeholder="Search posts, coins, people…" onkeydown="if(event.key==='Enter')runGlobalSearch()"
+            class="w-full bg-white/[0.03] border border-white/[0.08] rounded-lg pl-10 pr-3 py-2 text-[13px] text-white focus:border-[var(--purple)] transition" />
+        </div>
+        <button class="relative w-9 h-9 rounded-lg btn-ghost flex items-center justify-center">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="var(--text-dim)" stroke-width="2"><path d="M9 18a3 3 0 006 0M5 9a7 7 0 0114 0c0 5 1.5 6 1.5 6h-17S5 14 5 9z"/></svg>
+          <span class="absolute -top-1 -right-1 w-4 h-4 rounded-full text-[9px] flex items-center justify-center font-bold text-white" style="background:var(--purple);">3</span>
+        </button>
+        <div id="topbar-wallet" class="glass rounded-lg px-3 py-2 flex items-center gap-2 text-[12.5px] mono cursor-pointer" onclick="switchTab('settings')">
+          <span class="w-2 h-2 rounded-full" style="background:var(--green);"></span>
+          <span id="wallet-address-short">0x71C9…4F2a</span>
+        </div>
+      </div>
+
+      <div class="px-6 py-6 max-w-[1200px]">
+
+        <!-- FEED TAB -->
+        <div id="tab-feed" class="tab-pane">
+          <div class="flex items-center justify-between mb-1">
+            <h1 class="display text-[22px] font-semibold tracking-tight">Live Feed</h1>
+            <div class="flex items-center gap-2 text-[11.5px] text-[var(--text-dim)] mono"><span class="pulse-dot"></span> refreshing every 45s</div>
+          </div>
+          <p class="text-[13px] text-[var(--text-dim)] mb-5">Everything the people who move markets have said, ranked by recency.</p>
+
+          <div class="flex items-center gap-2 mb-5 overflow-x-auto pb-1" id="feed-filters">
+            <span class="tag-pill active" data-filter="all" onclick="setFeedFilter('all')">All</span>
+            <span class="tag-pill" data-filter="x" onclick="setFeedFilter('x')">X</span>
+            <span class="tag-pill" data-filter="youtube" onclick="setFeedFilter('youtube')">YouTube</span>
+            <span class="tag-pill" data-filter="bullish" onclick="setFeedFilter('bullish')">Bullish</span>
+            <span class="tag-pill" data-filter="bearish" onclick="setFeedFilter('bearish')">Bearish</span>
+          </div>
+
+          <div id="feed-list" class="flex flex-col gap-3"></div>
+        </div>
+
+        <!-- NARRATIVES TAB -->
+        <div id="tab-narratives" class="tab-pane" style="display:none;">
+          <h1 class="display text-[22px] font-semibold tracking-tight mb-1">Narratives</h1>
+          <p class="text-[13px] text-[var(--text-dim)] mb-6">AI-clustered storylines from across every monitored account — instead of 100 posts, 6 conversations.</p>
+          <div id="narratives-list" class="grid md:grid-cols-2 gap-4"></div>
+        </div>
+
+        <!-- SEARCH TAB -->
+        <div id="tab-search" class="tab-pane" style="display:none;">
+          <h1 class="display text-[22px] font-semibold tracking-tight mb-1">Search</h1>
+          <p class="text-[13px] text-[var(--text-dim)] mb-5">Search across every post from every monitored mover.</p>
+          <div class="relative max-w-xl mb-6">
+            <svg class="absolute left-4 top-1/2 -translate-y-1/2" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="var(--text-faint)" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></svg>
+            <input id="search-input" type="text" placeholder="Try “ETH ETF” or “layer 2”…" oninput="renderSearch()"
+              class="w-full bg-white/[0.03] border border-white/[0.08] rounded-xl pl-11 pr-4 py-3.5 text-[14px] text-white focus:border-[var(--purple)] transition" />
+          </div>
+          <div id="search-results" class="flex flex-col gap-3"></div>
+        </div>
+
+        <!-- HISTORY TAB -->
+        <div id="tab-history" class="tab-pane" style="display:none;">
+          <h1 class="display text-[22px] font-semibold tracking-tight mb-1">History</h1>
+          <p class="text-[13px] text-[var(--text-dim)] mb-6">Everything you've viewed or saved this week.</p>
+          <div class="glass rounded-2xl p-10 text-center">
+            <div class="text-[13px] text-[var(--text-dim)]">Nothing here yet — posts you open from the Live Feed will show up in History.</div>
+            <button onclick="switchTab('feed')" class="btn-ghost mt-4 text-[13px] font-medium px-4 py-2 rounded-lg">Go to Live Feed</button>
+          </div>
+        </div>
+
+        <!-- ALERTS TAB -->
+        <div id="tab-alerts" class="tab-pane" style="display:none;">
+          <h1 class="display text-[22px] font-semibold tracking-tight mb-1">Alerts</h1>
+          <p class="text-[13px] text-[var(--text-dim)] mb-6">Get notified the moment someone you follow posts. <span id="alerts-premium-note" class="text-[var(--gold)]">Premium required.</span></p>
+
+          <div class="glass rounded-2xl p-5 mb-6">
+            <div class="text-[13px] font-medium mb-3">Delivery channels</div>
+            <div class="flex flex-col gap-3">
+              <div class="flex items-center justify-between">
+                <span class="text-[13px] text-[var(--text-dim)]">Telegram</span>
+                <div class="toggle" onclick="toggleSwitch(this)"><div class="knob"></div></div>
+              </div>
+              <div class="flex items-center justify-between">
+                <span class="text-[13px] text-[var(--text-dim)]">Discord</span>
+                <div class="toggle" onclick="toggleSwitch(this)"><div class="knob"></div></div>
+              </div>
+              <div class="flex items-center justify-between">
+                <span class="text-[13px] text-[var(--text-dim)]">Browser notification</span>
+                <div class="toggle on" onclick="toggleSwitch(this)"><div class="knob"></div></div>
+              </div>
+            </div>
+          </div>
+
+          <div class="text-[13px] font-medium mb-3">Watch specific movers</div>
+          <div id="alerts-list" class="grid sm:grid-cols-2 gap-3"></div>
+        </div>
+
+        <!-- SETTINGS TAB -->
+        <div id="tab-settings" class="tab-pane" style="display:none;">
+          <h1 class="display text-[22px] font-semibold tracking-tight mb-1">Settings</h1>
+          <p class="text-[13px] text-[var(--text-dim)] mb-6">Your wallet, plan, and premium status.</p>
+
+          <div class="glass rounded-2xl p-6 mb-5 max-w-lg">
+            <div class="flex items-center justify-between mb-4">
+              <span class="text-[13px] font-medium">Connected wallet</span>
+              <span class="text-[11px] px-2 py-0.5 rounded-full" style="background:rgba(61,220,151,0.14);color:var(--green);">Verified</span>
+            </div>
+            <div class="mono text-[13px] text-[var(--text-dim)] break-all">0x71C9d8f4A2b6C93e0d1F5a8B2C4d6E8F71C94F2a</div>
+          </div>
+
+          <div class="glass rounded-2xl p-6 max-w-lg">
+            <div class="flex items-center justify-between mb-1">
+              <span class="text-[13px] font-medium">Token balance</span>
+              <span id="settings-balance" class="mono text-[14px] font-semibold">3,400 MM</span>
+            </div>
+            <div class="w-full h-1.5 rounded-full bg-white/5 overflow-hidden my-3">
+              <div id="balance-bar" class="h-full rounded-full" style="width:34%;background:linear-gradient(90deg,var(--purple),var(--cyan));"></div>
+            </div>
+            <div class="text-[11.5px] text-[var(--text-faint)] mb-4">Hold 10,000 MM to unlock Premium — alerts, premium narratives, and priority refresh. Checked automatically every 10 minutes.</div>
+            <button onclick="simulateUpgrade()" class="btn-primary text-[13px] font-medium px-4 py-2.5 rounded-lg text-white w-full">Simulate holding 10,000 MM</button>
+          </div>
+        </div>
+
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ============ POST DETAIL MODAL ============ -->
+<div id="post-modal" class="modal-backdrop" style="display:none;" onclick="if(event.target===this) closePostModal()">
+  <div class="glass rounded-2xl p-6 w-[520px] max-h-[80vh] overflow-y-auto" style="background:#0e0e17;" id="post-modal-body"></div>
+</div>
+
+<script>
+/* ============ MOCK DATA ============ */
+const influencers = [
+  {id:1,name:'Donald Trump',handle:'@realDonaldTrump',seed:['#f2b84b','#7c5cfc'],init:'DT'},
+  {id:2,name:'Elon Musk',handle:'@elonmusk',seed:['#3ddc97','#2dd4e8'],init:'EM'},
+  {id:3,name:'Vitalik Buterin',handle:'@VitalikButerin',seed:['#2dd4e8','#7c5cfc'],init:'VB'},
+  {id:4,name:'Anatoly Yakovenko',handle:'@aeyakovenko',seed:['#7c5cfc','#ff6b6b'],init:'AY',note:'Solana Labs'},
+  {id:5,name:'Jeff Yan',handle:'@JeffYan_HL',seed:['#f2b84b','#3ddc97'],init:'JY',note:'Hyperliquid'},
+  {id:6,name:'Alon Cohen',handle:'@a1lon9',seed:['#2dd4e8','#3ddc97'],init:'AC',note:'pump.fun'},
+  {id:7,name:'Ethereum Foundation',handle:'@ethereum',seed:['#7c5cfc','#2dd4e8'],init:'ETH'},
+  {id:8,name:'Michael Saylor',handle:'@saylor',seed:['#f2b84b','#ff6b6b'],init:'MS'},
+  {id:9,name:'CZ',handle:'@cz_binance',seed:['#3ddc97','#7c5cfc'],init:'CZ'},
+  {id:10,name:'Brian Armstrong',handle:'@brian_armstrong',seed:['#2dd4e8','#f2b84b'],init:'BA',note:'Coinbase'},
+];
+const byId = id => influencers.find(i=>i.id===id);
+
+const posts = [
+  {id:101,person:1,platform:'X',time:'2m ago',content:'We are going to make crypto innovation happen in America like never before. Big announcements coming on digital asset policy.',
+   summary:'Trump signals upcoming U.S. policy announcements aimed at expanding crypto innovation domestically.',
+   coins:['BTC'], sentiment:'bull'},
+  {id:102,person:3,platform:'X',time:'9m ago',content:'Rollup-centric roadmap is working. L2 fees down another 40% this quarter as blob capacity increases. This is the scaling path.',
+   summary:'Vitalik highlights a 40% drop in L2 fees this quarter, attributing it to increased blob capacity under the rollup-centric roadmap.',
+   coins:['ETH'], sentiment:'bull'},
+  {id:103,person:2,platform:'X',time:'14m ago',content:'Dogecoin is still the people\'s crypto. Efficient, fast, funny. That\'s all that matters.',
+   summary:'Elon reiterates support for Dogecoin, describing it as fast and community-driven.',
+   coins:['DOGE'], sentiment:'bull'},
+  {id:104,person:4,platform:'YouTube',time:'38m ago',content:'Deep dive on Solana\'s next validator client upgrade — targeting lower latency and higher throughput ahead of mainnet.',
+   summary:'Anatoly walks through Solana\'s upcoming validator client upgrade, focused on cutting latency and raising throughput.',
+   coins:['SOL'], sentiment:'bull'},
+  {id:105,person:5,platform:'X',time:'51m ago',content:'HYPE buyback program crossed another milestone today. Protocol revenue continues to outperform projections.',
+   summary:'Hyperliquid leadership notes the HYPE buyback program hit a new milestone as protocol revenue beats projections.',
+   coins:['HYPE'], sentiment:'bull'},
+  {id:106,person:9,platform:'X',time:'1h ago',content:'Regulatory clarity is improving globally, but exchanges still need to over-invest in compliance. No shortcuts.',
+   summary:'CZ says global regulatory clarity is improving but urges exchanges to keep over-investing in compliance.',
+   coins:[], sentiment:'neutral'},
+  {id:107,person:8,platform:'X',time:'1h ago',content:'Added another 4,200 BTC to the balance sheet this week. Bitcoin is the apex property of the digital age.',
+   summary:'Saylor discloses an additional 4,200 BTC purchase, reaffirming his long-term bitcoin thesis.',
+   coins:['BTC'], sentiment:'bull'},
+  {id:108,person:6,platform:'X',time:'2h ago',content:'Volume on pump.fun cooling off from last month\'s highs. Rotation into more established narratives right now.',
+   summary:'pump.fun leadership acknowledges cooling volumes as traders rotate toward more established narratives.',
+   coins:['SOL'], sentiment:'bear'},
+  {id:109,person:7,platform:'YouTube',time:'3h ago',content:'Community call recap: Pectra upgrade timeline, blob scaling targets, and staking changes discussed in depth.',
+   summary:'Ethereum Foundation recaps a community call covering the Pectra upgrade timeline and staking changes.',
+   coins:['ETH'], sentiment:'neutral'},
+  {id:110,person:10,platform:'X',time:'4h ago',content:'Stablecoin transaction volume on Base just passed a new all-time high. Real usage, not speculation.',
+   summary:'Armstrong points to a new all-time high in stablecoin transaction volume on Base, framing it as organic usage growth.',
+   coins:['ETH'], sentiment:'bull'},
+  {id:111,person:2,platform:'X',time:'5h ago',content:'People underestimate how much AI and crypto infrastructure will merge over the next two years.',
+   summary:'Elon predicts deeper convergence between AI and crypto infrastructure over the next two years.',
+   coins:[], sentiment:'neutral'},
+  {id:112,person:1,platform:'YouTube',time:'6h ago',content:'Interview clip: discusses stablecoin legislation and why he believes it should move through Congress quickly.',
+   summary:'In an interview, Trump argues stablecoin legislation should be fast-tracked through Congress.',
+   coins:[], sentiment:'bull'},
+];
+
+const narratives = [
+  {title:'Layer 2 Scaling', people:[3,7,10], summary:'Vitalik, the Ethereum Foundation, and Coinbase are all pointing to the same data point this week: L2 fees are falling and real usage on rollups is climbing.', coins:['ETH']},
+  {title:'Institutional BTC Accumulation', people:[8,1], summary:'Corporate treasuries keep adding bitcoin while U.S. policy signals turn more favorable — a rare alignment of institutional and political tailwinds.', coins:['BTC']},
+  {title:'Solana Performance Push', people:[4,6], summary:'Solana leadership is focused on the next validator upgrade just as pump.fun volume cools — infrastructure improving while speculative activity rotates out.', coins:['SOL']},
+  {title:'Meme Coin Sentiment', people:[2], summary:'Elon continues to publicly back Dogecoin, keeping meme-coin sentiment alive even as broader trading volume shifts toward majors.', coins:['DOGE']},
+  {title:'Exchange Compliance Posture', people:[9], summary:'CZ is signaling a defensive, compliance-first stance across exchanges as regulators sharpen their focus globally.', coins:[]},
+  {title:'Stablecoin Regulation & Usage', people:[1,10], summary:'Political momentum for fast-tracked stablecoin legislation is building at the same time real stablecoin usage on L2s hits new highs.', coins:['ETH']},
+];
+
+let state = { wallet:null, plan:'Free', feedFilter:'all', watching:new Set([1,2,3]) };
+
+/* ============ TOKEN CONTRACT ADDRESS ============ */
+/* Fill this in once the $MM token is deployed — it will show in the homepage footer automatically. */
+const TOKEN_CONTRACT_ADDRESS = ''; // e.g. '0x1234...abcd'
+
+/* ============ SUPPORT / BUILDER WALLET ============ */
+const SUPPORT_WALLET_ADDRESS = 'FvDGKoan8K2RBpTiSUAiFp1AxEVrJ2tGPv6RfxQLfNtG';
+
+function copySupportAddress(){
+  navigator.clipboard?.writeText(SUPPORT_WALLET_ADDRESS);
+  const el = document.getElementById('support-address');
+  const original = el.textContent;
+  el.textContent = 'Copied!';
+  setTimeout(()=>{ el.textContent = original; }, 1200);
+}
+
+function initCA(){
+  const el = document.getElementById('ca-address');
+  if(TOKEN_CONTRACT_ADDRESS){
+    el.textContent = TOKEN_CONTRACT_ADDRESS;
+  } else {
+    el.textContent = 'Coming soon';
+  }
+}
+function copyCA(){
+  if(!TOKEN_CONTRACT_ADDRESS){ return; }
+  navigator.clipboard?.writeText(TOKEN_CONTRACT_ADDRESS);
+  const el = document.getElementById('ca-address');
+  const original = el.textContent;
+  el.textContent = 'Copied!';
+  setTimeout(()=>{ el.textContent = original; }, 1200);
+}
+
+/* ============ TICKER ============ */
+function buildTicker(){
+  const items = posts.slice(0,8).map(p=>{
+    const inf = byId(p.person);
+    const cls = p.sentiment==='bull'?'sentiment-bull':p.sentiment==='bear'?'sentiment-bear':'sentiment-neutral';
+    const arrow = p.sentiment==='bull'?'▲':p.sentiment==='bear'?'▼':'●';
+    return `<div class="ticker-item"><span class="pulse-dot" style="width:5px;height:5px;"></span><span class="font-medium">${inf.name}</span><span class="text-[var(--text-faint)]">${p.coins[0]||'—'}</span><span class="${cls} mono">${arrow}</span></div>`;
+  }).join('');
+  document.getElementById('home-ticker').innerHTML = items + items;
+}
+
+/* ============ RENDER FEED ============ */
+function sentimentLabel(s){ return s==='bull'?'Bullish':s==='bear'?'Bearish':'Neutral'; }
+function sentimentColor(s){ return s==='bull'?'var(--green)':s==='bear'?'var(--red)':'var(--text-dim)'; }
+function coinColor(c){
+  const map = {BTC:'#f2b84b',ETH:'#7c5cfc',SOL:'#2dd4e8',DOGE:'#e2a03d',HYPE:'#3ddc97'};
+  return map[c]||'#8888aa';
+}
+
+function postCard(p){
+  const inf = byId(p.person);
+  const coinsHtml = p.coins.map(c=>`<span class="coin-badge" style="background:${coinColor(c)}22;color:${coinColor(c)};border:1px solid ${coinColor(c)}44;">${c}</span>`).join('');
+  return `
+  <div class="post-card glass rounded-2xl p-5 cursor-pointer" onclick="openPostModal(${p.id})">
+    <div class="flex items-start gap-3">
+      <div class="avatar" style="--seed1:${inf.seed[0]};--seed2:${inf.seed[1]};">${inf.init}</div>
+      <div class="flex-1 min-w-0">
+        <div class="flex items-center justify-between gap-2">
+          <div class="flex items-center gap-2 min-w-0">
+            <span class="font-semibold text-[13.5px] truncate">${inf.name}</span>
+            <span class="text-[11.5px] text-[var(--text-faint)] truncate">${inf.handle}</span>
+          </div>
+          <div class="flex items-center gap-2 flex-none">
+            <span class="text-[10.5px] px-2 py-0.5 rounded-full" style="background:rgba(255,255,255,0.05);color:var(--text-dim);">${p.platform}</span>
+            <span class="text-[11px] text-[var(--text-faint)] mono">${p.time}</span>
+          </div>
+        </div>
+        <p class="text-[13.5px] text-[var(--text-dim)] mt-2 leading-relaxed">${p.content}</p>
+        <div class="mt-3 rounded-xl p-3" style="background:rgba(124,92,252,0.06);border:1px solid rgba(124,92,252,0.14);">
+          <div class="text-[10px] font-semibold tracking-wide mb-1" style="color:var(--purple-hi);">AI SUMMARY</div>
+          <div class="text-[12.5px] text-[#d6d2ee] leading-relaxed">${p.summary}</div>
+        </div>
+        <div class="flex items-center justify-between mt-3.5">
+          <div class="flex items-center gap-1.5 flex-wrap">${coinsHtml}</div>
+          <div class="flex items-center gap-3">
+            <span class="text-[11.5px] font-medium" style="color:${sentimentColor(p.sentiment)};">${sentimentLabel(p.sentiment)}</span>
+            <span class="text-[11.5px] text-[var(--purple-hi)] font-medium">View original ↗</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>`;
+}
+
+function renderFeed(){
+  let list = posts.slice();
+  if(state.feedFilter==='x') list = list.filter(p=>p.platform==='X');
+  else if(state.feedFilter==='youtube') list = list.filter(p=>p.platform==='YouTube');
+  else if(state.feedFilter==='bullish') list = list.filter(p=>p.sentiment==='bull');
+  else if(state.feedFilter==='bearish') list = list.filter(p=>p.sentiment==='bear');
+  document.getElementById('feed-list').innerHTML = list.map(postCard).join('') || emptyState('No posts match this filter yet.');
+}
+function setFeedFilter(f){
+  state.feedFilter=f;
+  document.querySelectorAll('#feed-filters .tag-pill').forEach(el=>el.classList.toggle('active', el.dataset.filter===f));
+  renderFeed();
+}
+
+function emptyState(msg){
+  return `<div class="glass rounded-2xl p-10 text-center text-[13px] text-[var(--text-dim)]">${msg}</div>`;
+}
+
+/* ============ NARRATIVES ============ */
+function narrativeCard(n){
+  const avatars = n.people.map(pid=>{
+    const inf = byId(pid);
+    return `<div class="avatar" style="--seed1:${inf.seed[0]};--seed2:${inf.seed[1]};width:30px;height:30px;font-size:11px;margin-left:-8px;border:2px solid #0e0e15;">${inf.init}</div>`;
+  }).join('');
+  const coinsHtml = n.coins.map(c=>`<span class="coin-badge" style="background:${coinColor(c)}22;color:${coinColor(c)};border:1px solid ${coinColor(c)}44;">${c}</span>`).join('');
+  return `
+  <div class="glass rounded-2xl p-5">
+    <div class="flex items-center justify-between mb-3">
+      <h3 class="font-semibold text-[14.5px]">${n.title}</h3>
+      ${coinsHtml}
+    </div>
+    <p class="text-[13px] text-[var(--text-dim)] leading-relaxed mb-4">${n.summary}</p>
+    <div class="flex items-center justify-between">
+      <div class="flex items-center pl-2">${avatars}</div>
+      <span class="text-[11px] text-[var(--text-faint)] mono">${n.people.length} movers discussing</span>
+    </div>
+  </div>`;
+}
+function renderNarratives(){
+  document.getElementById('narratives-list').innerHTML = narratives.map(narrativeCard).join('');
+}
+
+/* ============ SEARCH ============ */
+function renderSearch(){
+  const q = document.getElementById('search-input').value.trim().toLowerCase();
+  const el = document.getElementById('search-results');
+  if(!q){ el.innerHTML = emptyState('Start typing to search across every monitored post.'); return; }
+  const results = posts.filter(p=>{
+    const inf = byId(p.person);
+    return p.content.toLowerCase().includes(q) || p.summary.toLowerCase().includes(q) ||
+           inf.name.toLowerCase().includes(q) || p.coins.some(c=>c.toLowerCase().includes(q));
+  });
+  el.innerHTML = results.length ? results.map(postCard).join('') : emptyState(`No posts found for “${q}”.`);
+}
+function runGlobalSearch(){
+  const v = document.getElementById('global-search').value;
+  switchTab('search');
+  document.getElementById('search-input').value = v;
+  renderSearch();
+}
+
+/* ============ ALERTS ============ */
+function alertCard(inf){
+  const watching = state.watching.has(inf.id);
+  return `
+  <div class="glass rounded-xl p-3.5 flex items-center gap-3">
+    <div class="avatar" style="--seed1:${inf.seed[0]};--seed2:${inf.seed[1]};width:34px;height:34px;font-size:12px;">${inf.init}</div>
+    <div class="flex-1 min-w-0">
+      <div class="text-[13px] font-medium truncate">${inf.name}</div>
+      <div class="text-[11px] text-[var(--text-faint)] truncate">${inf.note||inf.handle}</div>
+    </div>
+    <div class="toggle ${watching?'on':''}" onclick="toggleWatch(${inf.id}, this)"><div class="knob"></div></div>
+  </div>`;
+}
+function renderAlerts(){
+  document.getElementById('alerts-list').innerHTML = influencers.map(alertCard).join('');
+  document.getElementById('alerts-premium-note').style.display = state.plan==='Premium' ? 'none' : 'inline';
+}
+function toggleWatch(id, el){
+  if(state.plan!=='Premium'){ flashPremiumNeeded(); return; }
+  if(state.watching.has(id)) state.watching.delete(id); else state.watching.add(id);
+  el.classList.toggle('on');
+}
+function flashPremiumNeeded(){
+  const note = document.getElementById('alerts-premium-note');
+  note.style.transition='none'; note.style.color='#fff';
+  setTimeout(()=>{note.style.transition='color .6s'; note.style.color='var(--gold)';},50);
+}
+
+/* ============ TOGGLES / MODALS ============ */
+function toggleSwitch(el){ el.classList.toggle('on'); }
+
+function openPostModal(id){
+  const p = posts.find(x=>x.id===id);
+  const inf = byId(p.person);
+  const coinsHtml = p.coins.map(c=>`<span class="coin-badge" style="background:${coinColor(c)}22;color:${coinColor(c)};border:1px solid ${coinColor(c)}44;">${c}</span>`).join('') || '<span class="text-[11.5px] text-[var(--text-faint)]">No coins tagged</span>';
+  document.getElementById('post-modal-body').innerHTML = `
+    <div class="flex items-center justify-between mb-5">
+      <div class="flex items-center gap-3">
+        <div class="avatar" style="--seed1:${inf.seed[0]};--seed2:${inf.seed[1]};">${inf.init}</div>
+        <div>
+          <div class="font-semibold text-[14px]">${inf.name}</div>
+          <div class="text-[11.5px] text-[var(--text-faint)]">${inf.handle} · ${p.platform} · ${p.time}</div>
+        </div>
+      </div>
+      <button onclick="closePostModal()" class="text-[var(--text-faint)] hover:text-white text-lg">✕</button>
+    </div>
+    <p class="text-[14px] leading-relaxed mb-4">${p.content}</p>
+    <div class="rounded-xl p-4 mb-4" style="background:rgba(124,92,252,0.06);border:1px solid rgba(124,92,252,0.14);">
+      <div class="text-[10px] font-semibold tracking-wide mb-1.5" style="color:var(--purple-hi);">AI SUMMARY</div>
+      <div class="text-[13px] text-[#d6d2ee] leading-relaxed">${p.summary}</div>
+    </div>
+    <div class="flex items-center justify-between">
+      <div class="flex items-center gap-1.5">${coinsHtml}</div>
+      <span class="text-[12.5px] font-medium" style="color:${sentimentColor(p.sentiment)};">${sentimentLabel(p.sentiment)}</span>
+    </div>
+    <a href="#" onclick="return false;" class="mt-5 block text-center btn-primary text-white text-[13px] font-medium py-2.5 rounded-lg">View original post ↗</a>
+  `;
+  document.getElementById('post-modal').style.display='flex';
+}
+function closePostModal(){ document.getElementById('post-modal').style.display='none'; }
+
+function openWalletModal(){ document.getElementById('wallet-modal').style.display='flex'; }
+function closeWalletModal(){ document.getElementById('wallet-modal').style.display='none'; document.getElementById('wallet-connecting').style.display='none'; }
+function connectWallet(kind){
+  document.getElementById('wallet-connecting').style.display='block';
+  setTimeout(()=>{
+    state.wallet = kind;
+    closeWalletModal();
+    enterDashboard();
+  }, 1100);
+}
+
+/* ============ NAV ============ */
+function goHome(){
+  document.getElementById('app-shell').style.display='none';
+  document.getElementById('marketing-nav').style.display='block';
+  document.getElementById('view-home').classList.add('active');
+}
+function enterDashboard(){
+  document.getElementById('view-home').classList.remove('active');
+  document.getElementById('marketing-nav').style.display='none';
+  document.getElementById('app-shell').style.display='block';
+  renderFeed(); renderNarratives(); renderAlerts(); renderSearch();
+}
+function switchTab(tab){
+  document.querySelectorAll('.tab-pane').forEach(el=>el.style.display='none');
+  document.getElementById('tab-'+tab).style.display='block';
+  document.querySelectorAll('.sidebar-link').forEach(el=>el.classList.toggle('active', el.dataset.tab===tab));
+  if(tab==='narratives') renderNarratives();
+  if(tab==='alerts') renderAlerts();
+  if(tab==='search') renderSearch();
+}
+
+function simulateUpgrade(){
+  state.plan='Premium';
+  document.getElementById('plan-badge').textContent='Premium';
+  document.getElementById('plan-badge').style.background='rgba(124,92,252,0.2)';
+  document.getElementById('plan-badge').style.color='#d9d2ff';
+  document.getElementById('settings-balance').textContent='10,000 MM';
+  document.getElementById('balance-bar').style.width='100%';
+  document.getElementById('sidebar-plan').innerHTML = `
+    <div class="flex items-center justify-between mb-1.5">
+      <span class="text-[11px] tracking-wide text-[var(--text-faint)] uppercase">Plan</span>
+      <span class="text-[10.5px] font-semibold px-2 py-0.5 rounded-full" style="background:rgba(124,92,252,0.2);color:#d9d2ff;">Premium</span>
+    </div>
+    <div class="text-[11.5px] text-[var(--text-dim)]">Alerts and premium narratives are unlocked. Balance re-checked every 10 minutes.</div>`;
+  renderAlerts();
+}
+
+/* ============ INIT ============ */
+buildTicker();
+initCA();
+</script>
+</body>
+</html>
